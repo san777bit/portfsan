@@ -1,67 +1,103 @@
-import { useRef, useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLang } from './context/LangContext'
 import { categories, projects } from './data/projects'
+import { socialLinks } from './data/config'
 import { Win } from './components/ui/Win'
+import { drawCover } from './covers'
 
-function image(p, index = 0) {
-  const path = p.images[index] || p.id + '.svg'
-  return path.startsWith('https:') ? path : '/projects/' + path
+// order of the full wall, the 1st and the 8th card are the big ones
+const order = ['babylon', 'highway', 'lighthouse', 'megadig', 'bospa', 'tracker', 'directorscut', 'prebiotic',
+  'devops', 'chess', 'apartment', 'galym', 'llmr', 'kernel']
+const rank = p => { const i = order.indexOf(p.id); return i < 0 ? order.length : i }
+const all = [...projects].sort((a, b) => rank(a) - rank(b))
+// card sizes by number of projects, so that every filter closes a 4 (or 2) column grid without holes
+const sizes = { 2: ['big', 'big'], 3: ['big', 'wide', 'wide'], 4: ['big', '', '', 'wide'], 5: ['big'], 14: { 0: 'big', 7: 'big' } }
+const embed = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&playsinline=1&rel=0`
+// every project leads somewhere: its own pages, or the profile where work of this kind lives
+function linksOf(p, t) {
+  const own = [p.itch && [t(p.web ? 'playBrowser' : 'playItch'), p.itch], p.video && ['YouTube', 'https://www.youtube.com/' + (p.wide ? 'watch?v=' : 'shorts/') + p.video], ...(p.links || [])].filter(Boolean)
+  if (own.length) return own
+  const s = socialLinks.find(x => x.name === (p.cat === '3d' ? 'YouTube' : 'GitHub'))
+  return [[s.name + ' · ' + s.handle, s.url]]
+}
+const label = p => categories.find(c => c.id === p.cat).label
+
+// still picture that comes alive under the cursor, or all the time with `live`
+function Cover({ id, live, hot }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const canvas = ref.current
+    let raf, last = 0, t = .8, on = true
+    const draw = () => on && drawCover(canvas, id, t)
+    const watch = new ResizeObserver(draw)
+    watch.observe(canvas)
+    document.fonts.ready.then(draw)
+    function tick(now) {
+      raf = requestAnimationFrame(tick)
+      if (now - last < 70) return
+      t += Math.min(.1, (now - last) / 1000)
+      last = now
+      draw()
+    }
+    if ((live || hot) && !matchMedia('(prefers-reduced-motion: reduce)').matches) raf = requestAnimationFrame(tick)
+    return () => { on = false; watch.disconnect(); cancelAnimationFrame(raf) }
+  }, [id, live, hot])
+  return <canvas ref={ref} className="cover" aria-hidden="true"/>
 }
 
-function Preview({ project:p, index = 0 }) {
-  const [failed,setFailed] = useState(false)
-  return failed ? <span className="offline">{p.title}</span> :
-    <img src={image(p,index)} alt={p.title} loading="lazy" onError={()=>setFailed(true)}/>
+function Card({ project: p, size, open }) {
+  const [hot, setHot] = useState(false)
+  return <button className={'card ' + size} onClick={open} onFocus={e => setHot(e.target.matches(':focus-visible'))} onBlur={() => setHot(false)}
+    onPointerEnter={e => setHot(e.pointerType === 'mouse')} onPointerLeave={() => setHot(false)}>
+    <Cover id={p.id} hot={hot}/>
+    <strong>{p.title}<small>{p.video && '▶ '}{label(p)}</small></strong>
+  </button>
 }
 
 export default function Explorer({ cat, setCat }) {
-  const {lang,t} = useLang()
-  const list = projects.filter(p => p.cat === cat)
-  const [selected, select] = useState(0)
-  const [frame, setFrame] = useState(0)
-  const [playing,play] = useState(false)
+  const { lang, t } = useLang()
   const dialog = useRef(null)
-  const p = list[selected]
-  const count = p.images.length
-  const title = categories.find(c=>c.id===cat).file
-  const step = delta => setFrame(i => (i+delta+count)%count)
-  useEffect(() => {
-    if (!playing || count < 2 || cat !== 'game' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = setInterval(()=>setFrame(i=>(i+1)%count),1400)
-    return ()=>clearInterval(timer)
-  },[playing,count,cat])
-  const controls = count > 1 && <div className="frames">
-    <button onClick={()=>step(-1)} aria-label={lang==='ru'?'Назад':'Previous'}>◀</button>
-    {frame+1} / {count}
-    <button onClick={()=>step(1)} aria-label={lang==='ru'?'Далее':'Next'}>▶</button>
-  </div>
+  const [p, setProject] = useState(null)
+  const [frame, setFrame] = useState(0)
+  const list = cat === 'all' ? all : projects.filter(x => x.cat === cat)
+  const tabs = [{ id: 'all', label: lang === 'ru' ? 'ВСЕ' : 'ALL' }, ...categories]
+  // the video opens first unless it is a side story; without a video the cover does
+  const frames = !p ? [] : !p.video ? ['cover', ...p.images] : p.videoLast ? [...p.images, 'video'] : ['video', ...p.images]
+  const count = frames.length, src = frames[frame]
+  const step = d => setFrame(i => (i + d + count) % count)
+  const close = () => dialog.current.close()
+  function open(item) {
+    setProject(item)
+    setFrame(0)
+    dialog.current.showModal()
+  }
   return <section id="projects"><div className="wrap">
-    <h2>{t('projects').replace(/[/.]/g,'').trim().toLowerCase()}</h2>
-    <Win title={'C:\\PORTFOLIO\\'+title} className="explorer">
-      <div className="folders">{categories.map(c=><button key={c.id} aria-pressed={c.id===cat}
-        onClick={()=>setCat(c.id)}><i/>{c.label}</button>)}</div>
-      <div className={'viewer '+cat}>
-        {cat==='web' && <div className="address">◀　▶　│　{p.title}</div>}
-        <button className="zoom" onMouseEnter={()=>play(!dialog.current.open)} onMouseLeave={()=>play(false)}
-          onClick={()=>{play(false);dialog.current.showModal()}}>
-          <Preview key={p.id+frame} project={p} index={frame}/><span>⤢</span>
-        </button>
-        {controls}
-      </div>
-      <article aria-live="polite">
-        <small>{String(selected+1).padStart(2,'0')} / {String(list.length).padStart(2,'0')}　·　{p.year}</small>
-        <h3>{p.title}</h3>
-        <p>{p[lang]}</p><small>{p.tags.join(' · ')}</small>
-        {p.itch && <a className="btn" href={p.itch} target="_blank" rel="noreferrer">{t(p.web?'playBrowser':'playItch')} ↗</a>}
-        {['soup','galym'].includes(p.id) && <a className="btn" href={'https://'+p.title} target="_blank" rel="noreferrer">{p.title} ↗</a>}
-      </article>
-      <div className="strip">{list.map((item,i)=><button key={item.id} aria-pressed={selected===i}
-        onClick={()=>{select(i);setFrame(0)}}><Preview project={item}/><span>{item.title}</span></button>)}</div>
-    </Win>
-    <dialog ref={dialog} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}
-      onKeyDown={e=>{if(count>1 && ['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1)}}>
-      <button className="dismiss" onClick={()=>dialog.current.close()}>{t('close')} ×</button>
-      <Preview key={p.id+frame} project={p} index={frame}/>{controls}
+    <div className="wall__head">
+      <h2>{lang === 'ru' ? 'Проекты' : 'Projects'}</h2>
+      <div className="filters">{tabs.map(c => <button key={c.id} aria-pressed={c.id === cat} onClick={() => setCat(c.id)}>
+        {c.label}<sup>{c.id === 'all' ? all.length : projects.filter(x => x.cat === c.id).length}</sup></button>)}</div>
+    </div>
+    <div className="wall">{list.map((item, i) => <Card key={cat + item.id} project={item} size={sizes[list.length]?.[i] || ''} open={() => open(item)}/>)}</div>
+    <dialog ref={dialog} aria-label={p?.title} onClose={() => setProject(null)} onClick={e => { if (e.target === dialog.current) close() }}
+      onKeyDown={e => { if (count > 1 && ['ArrowLeft', 'ArrowRight'].includes(e.key)) step(e.key === 'ArrowLeft' ? -1 : 1) }}>
+      {p && <Win title={p.title} onClose={close}>
+        <div className="viewer">
+          {src === 'video' ? <iframe className={p.wide ? 'wide' : ''} src={embed(p.video)} title={p.title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen/>
+            : src === 'cover' ? <Cover id={p.id} live/>
+            : <img key={src} src={src.startsWith('https:') ? src : '/projects/' + src} alt={p.title}/>}
+          {count > 1 && <div className="frames">
+            <button onClick={() => step(-1)} aria-label={lang === 'ru' ? 'Назад' : 'Previous'}>◀</button>
+            {frame + 1} / {count}
+            <button onClick={() => step(1)} aria-label={lang === 'ru' ? 'Далее' : 'Next'}>▶</button>
+          </div>}
+        </div>
+        <article>
+          <small>{label(p)} · {p.year}</small>
+          <h3>{p.title}</h3>
+          <p>{p[lang]}</p><small>{p.tags.join(' · ')}</small>
+          <div className="go">{linksOf(p, t).map(([name, url]) => <a key={url} className="btn" href={url} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
+        </article>
+      </Win>}
     </dialog>
   </div></section>
 }

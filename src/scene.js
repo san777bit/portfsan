@@ -1,5 +1,4 @@
 import { createAscii } from '../design/variants/gl.js'
-import { createFlower } from '../design/variants/flower.js'
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -13,15 +12,12 @@ export function startScene() {
   const colors = { bg:'#090506', fg:'#f5e4dc', dim:'#d8b4ad', acc:'#c81735' }
   const ascii = createAscii($('#scene'))
   $('.hero').classList.toggle('no-gl', !ascii)
-  const flower = createFlower($('.branch'), $$('.bloom'))
-  const garden = createFlower($('.garden'), [], true)
   const controller = new AbortController()
   const listen = (event, fn) => window.addEventListener(event, fn, {signal:controller.signal})
   let heroP = 0, pageP = 0, burst = reduced ? 0 : 1, raf
   function scroll() {
     heroP = clamp01(scrollY / innerHeight)
     pageP = clamp01(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))
-    document.documentElement.style.setProperty('--growth', clamp01((pageP - .68) / .32))
     const cur = ['top','profile','projects','contacts'].filter(id => $('#'+id).getBoundingClientRect().top < innerHeight*.5).pop()
     $$('.taskbar a').forEach(a=>a.classList.toggle('on', a.hash === '#'+cur))
   }
@@ -61,7 +57,9 @@ export function startScene() {
     const aspect = ascii.aspect, portrait = clamp01((1.3 - aspect) / 0.6)
     const cam = {
       ro: [R * Math.sin(yaw) * Math.cos(pitch), R * Math.sin(pitch), R * Math.cos(yaw) * Math.cos(pitch)],
-      at: [0, 0, 0], fov: Math.min(2.35, aspect * mix(1.5, 2.35, portrait)), shift: [aspect <= 1 ? -aspect * .2 : .28 + .18 * clamp01((aspect - 1) / .5), .02 * portrait],
+      at: [0, 0, 0],
+      fov: aspect > 1 ? Math.min(3.9, aspect * 2.3) : aspect * mix(1.5, 2.35, portrait),
+      shift: aspect > 1 ? [0.14, 0.14] : [-aspect * 0.2, 0.02 * portrait],
     }
     EYES.forEach((c, i) => {
       const s = ascii.project(c, cam)
@@ -80,9 +78,9 @@ export function startScene() {
     return { cam, gaze: eyeGaze, open, text: textAreas(), scroll: pageP, under: fall > 0 ? 'flow' : null, scatter: fall || smooth(burst), dim: 1 - 0.68 * fall }
   }
   // hero text blocks in units of screen height: centre and half size
-  const textAreas = () => ['.hero h1', '.hero p'].map((s) => {
-    const r = $(s).getBoundingClientRect(), h = innerHeight
-    const w = Math.max(...[...$$('span', $(s))].map((e) => e.getBoundingClientRect().right)) - r.left
+  const textAreas = () => $$('.hero h1, .hero p').map((el) => {
+    const r = el.getBoundingClientRect(), h = innerHeight, parts = $$('span', el)
+    const w = Math.max(...parts.map((e) => e.getBoundingClientRect().right)) - r.left
     return [(r.left + w / 2) / h, (r.top + r.height / 2) / h, w / 2 / h, r.height / 2 / h]
   })
   let last = 0
@@ -96,24 +94,9 @@ export function startScene() {
     mouse.sy += ((reduced ? 0 : mouse.y - 0.5) - mouse.sy) * 0.07
     const v = ascii ? eyeView(time, dt) : {under:true,scatter:heroP}
     ascii?.render({ scene: 'eye', t: time, colors, mouse: { ...mouse, on: reduced ? 0 : mouse.on }, ...v })
-    if (flower && heroP < 1) flower.draw({ time, dt, pointer: mouse.on ? { x: mouse.x * innerWidth, y: mouse.y * innerHeight } : null, fall: v.scene === 'flow' ? 1 : v.under ? v.scatter : 0, colors, reduced })
-
-    if (ascii && heroP < .5 && $('.iris')) {
-      const [gx, gy] = eyeGaze[0]
-      const { x, y, k } = ascii.project([.75+1.31*(.06+.72*gx), .35+1.31*(.04+.4*gy), .6], v.cam)
-      Object.assign($('.iris').style, { left:x+'px', top:y+'px', opacity: v.open * (1-v.scatter), width: k*1.48+'px' })
-    }
   }
   function resize() {
     ascii?.resize(true)
-    flower.resize()
-    garden.resize()
-    garden.draw({ time:4, dt:1, fall:0, colors:{...colors,fg:'#ff4057'}, reduced:true })
-    for (const canvas of $$('.mirror, .sprig')) {
-      canvas.width = $('.garden').width
-      canvas.height = $('.garden').height
-      canvas.getContext('2d').drawImage($('.garden'),0,0)
-    }
     scroll()
   }
   listen('resize',resize)

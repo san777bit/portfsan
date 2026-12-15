@@ -1,0 +1,268 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index a4e1f2e..90d2c43 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -4,52 +4,64 @@ import { ModalProvider, useModal } from './context/ModalContext'
+ import ContactModal from './components/ContactModal/ContactModal'
+ import { Win } from './components/ui/Win'
+ import { socialLinks, personalInfo, stack } from './data/config'
+-import { projects } from './data/projects'
+-import { FLOWERS } from '../design/variants/flower'
+ import { startScene } from './scene'
+ import Explorer from './Explorer'
+ 
+-function Iris({ cat }) {
+-  const ref = useRef(null)
+-  useEffect(() => {
+-    const ctx = ref.current.getContext('2d')
+-    const img = new Image()
+-    img.onload = () => {
+-      ctx.drawImage(img, 0, 0, 56, 30)
+-      const pixels = ctx.getImageData(0, 0, 56, 30).data
+-      ref.current.width = 560
+-      ref.current.height = 540
+-      ctx.drawImage(img,0,0,560,540)
+-      ctx.fillStyle = '#210a1099'
+-      ctx.fillRect(0, 0, 560, 540)
+-      ctx.font = 'bold 15px monospace'
+-      for (let i = 0; i < pixels.length; i += 4) {
+-        const v = (pixels[i] + pixels[i+1] + pixels[i+2]) / 765
+-        ctx.fillStyle = v > .45 ? '#f5e4dc' : '#ff4057'
+-        ctx.fillText(' .:+*#%@'[Math.round(v * 7)], i/4 % 56 * 10, (Math.floor(i/224)+1)*18)
+-      }
+-    }
+-    img.src = '/projects/' + (projects.find(p => p.cat === cat).images[0] || 'llmr.svg')
+-    return () => { img.onload = null }
+-  }, [cat])
+-  return <canvas key={cat} ref={ref} width="56" height="30" className="iris" aria-hidden="true"/>
++const destinations = [
++  { id: 'profile', ru: 'Обо мне', en: 'About me' },
++  { id: 'projects', ru: 'Проекты', en: 'Projects' },
++  { id: 'contacts', ru: 'Связь со мной', en: 'Contact me' },
++]
++
++function ShortcutIcon({ id }) {
++  return <svg viewBox="0 0 32 28" shapeRendering="crispEdges" aria-hidden="true">
++    {id === 'profile' && <>
++      <path fill="#a06764" d="M2 5h29v21H2z"/>
++      <path fill="#ffece0" d="M1 4h29v20H1z"/>
++      <path fill="#b51230" d="M1 4h29v4H1zM7 10h5v1h1v5h-1v1H7v-1H6v-5h1zM6 18h7v1h2v3H4v-3h2z"/>
++      <path fill="#461524" d="M17 11h10v2H17zM17 15h8v1h-8zM17 18h10v1H17z"/>
++      <path fill="#ff5265" d="M12 1h8v5h-8z"/>
++      <path fill="#310812" d="M14 2h4v2h-4z"/>
++    </>}
++    {id === 'projects' && <>
++      <path fill="#f34b60" d="M1 5h2V3h10v2h2v2h13v17H1z"/>
++      <path fill="#9a1532" d="M3 8h24v16H3z"/>
++      <path fill="#fff1e7" d="M5 10V6h15v2h5v10H5z"/>
++      <path fill="#c98683" d="M4 13h26v5h-1v4h-1v3H1v-4h1v-4h2z"/>
++      <path fill="#f6cebf" d="M5 12h26v3h-1v4h-1v3h-1v1H2v-3h1v-4h2z"/>
++      <path fill="#fff1e7" d="M5 12h26v2H5z"/>
++      <path fill="#b51230" d="M20 16h7v2h-7z"/>
++    </>}
++    {id === 'contacts' && <>
++      <path fill="#c8938b" d="M1 6h29v19H1z"/>
++      <path fill="#ffeade" d="M1 5h29v18H1z"/>
++      <path fill="none" stroke="#995862" strokeWidth="2" d="m2 23 10-9m17 9-10-9M2 6l13 11L29 6"/>
++      <path fill="#ed2847" d="M13 13h6v1h1v5h-1v1h-6v-1h-1v-5h1z"/>
++      <path fill="#fff1e7" d="M14 14h3v1h-3z"/>
++    </>}
++  </svg>
+ }
+ 
+-function Hero({ choose }) {
+-  const { lang, t } = useLang()
++function Hero() {
++  const { lang } = useLang()
+   const [peek, setPeek] = useState(null)
+   return <section className="hero" id="top">
+     <div><ul>{socialLinks.map(s => <li key={s.name}><a href={s.url} target="_blank" rel="noreferrer">{s.name} ↗</a></li>)}</ul>
+       <h1><span>Sanzhar</span><br/><span className="dim">Bidaulet</span></h1>
+       <p><span>Creative developer</span><br/><span className="dim">{personalInfo.location[lang]}</span></p>
+     </div>
+-    <canvas className="branch" aria-hidden="true"/>
+-    {FLOWERS.map(f => <button key={f.cat} className="bloom"
+-      onPointerEnter={e => e.pointerType === 'mouse' && setPeek(f.cat)} onPointerLeave={() => setPeek(null)}
+-      onFocus={e => e.target.matches(':focus-visible') && setPeek(f.cat)} onBlur={() => setPeek(null)}
+-      onClick={() => { setPeek(null); choose(f.cat) }}><em>{f.tag}</em></button>)}
+-    {peek && <Iris cat={peek}/>}
+-    <a href="#profile" className="scroll">{t('scroll')}</a>
++    <nav className="shortcuts" aria-label={lang === 'ru' ? 'Разделы сайта' : 'Sections'}>
++      {destinations.map(({ id, ...label }) => <a key={id} href={'#'+id}
++        onPointerEnter={e => e.pointerType === 'mouse' && setPeek(id)}
++        onPointerLeave={() => setPeek(null)}
++        onFocus={e => e.target.matches(':focus-visible') && setPeek(id)}
++        onBlur={() => setPeek(null)} onClick={() => setPeek(null)}>
++        <ShortcutIcon id={id}/>
++        <span>{label[lang]}</span>
++        <span className="jump" aria-hidden="true">↘</span>
++      </a>)}
++    </nav>
++    {peek && <div className="iris" aria-hidden="true"><ShortcutIcon id={peek}/></div>}
+   </section>
+ }
+ 
+@@ -141,7 +153,7 @@ function Portfolio() {
+   return <div className="v-eye">
+     <canvas id="scene" aria-hidden="true"/>
+     <main>
+-      <Hero choose={choose}/>
++      <Hero/>
+       <Profile choose={choose}/>
+       <Explorer key={cat} cat={cat} setCat={setCat}/>
+       <section id="contacts">
+diff --git a/src/scene.js b/src/scene.js
+index a77a1da..c378802 100644
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -13,7 +13,6 @@ export function startScene() {
+   const colors = { bg:'#090506', fg:'#f5e4dc', dim:'#d8b4ad', acc:'#c81735' }
+   const ascii = createAscii($('#scene'))
+   $('.hero').classList.toggle('no-gl', !ascii)
+-  const flower = createFlower($('.branch'), $$('.bloom'))
+   const garden = createFlower($('.garden'), [], true)
+   const controller = new AbortController()
+   const listen = (event, fn) => window.addEventListener(event, fn, {signal:controller.signal})
+@@ -96,17 +95,17 @@ export function startScene() {
+     mouse.sy += ((reduced ? 0 : mouse.y - 0.5) - mouse.sy) * 0.07
+     const v = ascii ? eyeView(time, dt) : {under:true,scatter:heroP}
+     ascii?.render({ scene: 'eye', t: time, colors, mouse: { ...mouse, on: reduced ? 0 : mouse.on }, ...v })
+-    if (flower && heroP < 1) flower.draw({ time, dt, pointer: mouse.on ? { x: mouse.x * innerWidth, y: mouse.y * innerHeight } : null, fall: v.scene === 'flow' ? 1 : v.under ? v.scatter : 0, colors, reduced })
+ 
+-    if (ascii && heroP < .5 && $('.iris')) {
++    const iris = $('.iris')
++    if (iris) iris.hidden = !ascii || heroP >= .5
++    if (iris && !iris.hidden) {
+       const [gx, gy] = eyeGaze[0]
+       const { x, y, k } = ascii.project([.75+1.31*(.06+.72*gx), .35+1.31*(.04+.4*gy), .6], v.cam)
+-      Object.assign($('.iris').style, { left:x+'px', top:y+'px', opacity: v.open * (1-v.scatter), width: k*1.48+'px' })
++      Object.assign(iris.style, { left:x+'px', top:y+'px', opacity: v.open * (1-v.scatter), width: k*1.48+'px' })
+     }
+   }
+   function resize() {
+     ascii?.resize(true)
+-    flower.resize()
+     garden.resize()
+     garden.draw({ time:4, dt:1, fall:0, colors:{...colors,fg:'#ff4057'}, reduced:true })
+     for (const canvas of $$('.mirror, .sprig')) {
+diff --git a/src/styles/globals.css b/src/styles/globals.css
+index 76dd378..49fabc1 100644
+--- a/src/styles/globals.css
++++ b/src/styles/globals.css
+@@ -47,11 +47,6 @@ h3 { font-size: 15px; }
+ .v-eye .hero { padding-top: 36px; }
+ .v-eye .hero ul { margin-bottom: 14px; }
+ .v-eye .hero li a { color: var(--fg); background: var(--bg); padding: 4px 0; }
+-/* branch with flowers: one flower per direction */
+-.branch { position: absolute; left: 0; bottom: 0; width: min(35vw, 500px); height: calc(100% - 296px); }
+-.bloom { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: auto; touch-action: pan-y; }
+-.bloom em { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 0 6px; font-style: normal; font-size: 13px; line-height: 20px; background: var(--bg); color: var(--fg); }
+-.bloom:is(.on, :hover, :focus-visible) em { background: var(--acc); color: var(--accink); }
+ .v-eye .hero p { padding: 2px 8px 2px 0; }
+ .v-eye .hero :is(p, li, .plate) { background: none; }
+ 
+@@ -77,13 +72,43 @@ h1 { font-size:clamp(54px,min(7.4vw,11vh),120px) }
+ .hero a { text-decoration:none }
+ .v-eye .hero a:hover { color:#ff4057 }
+ .hero p { font-size:16px }
+-.branch { width:min(39vw,590px); height:calc(100% - clamp(260px,39vh,400px)); left:2vw }
+-.bloom em { bottom:98%; font-weight:bold; text-transform:uppercase; letter-spacing:.08em; border:1px solid #78404a }
+-.bloom em:after { content:""; position:absolute; top:100%; left:50%; height:17px; border-left:1px solid var(--dim) }
+-.bloom:is(.on,:hover,:focus-visible) em { border-color:#ff4057 }
+-.iris { position:fixed; transform:translate(-50%,-50%); border-radius:50%; outline:3px solid var(--bar); animation:appear .25s ease-out }
+-.scroll { position:absolute; bottom:30px; right:var(--pad); background:var(--bg); padding:4px 12px; animation:drift 2s infinite }
+-@keyframes drift { 50% { translate:0 5px } }
++.shortcuts {
++  position:relative;
++  width:min(32vw,450px);
++  margin-block:40px clamp(18px,6vh,82px);
++  isolation:isolate;
++}
++.shortcuts::before {
++  content:"";
++  position:absolute;
++  inset:-32% -22%;
++  z-index:-1;
++  background:radial-gradient(ellipse closest-side,#090506 54%,transparent 100%);
++}
++.shortcuts a {
++  display:grid;
++  grid-template-columns:auto 1fr auto;
++  align-items:center;
++  gap:clamp(12px,1.45vw,26px);
++  min-height:clamp(58px,9vh,90px);
++  padding:0 12px;
++  font-size:clamp(17px,1.65vw,25px);
++  font-weight:700;
++  letter-spacing:-.045em;
++  background:linear-gradient(90deg,#090506ee,#090506af);
++  border-top:1px dashed #98696199;
++}
++.shortcuts a:last-child { border-bottom:1px dashed #98696199 }
++.shortcuts svg { width:clamp(32px,3.6vw,56px); transition:transform .2s }
++.jump { color:#ff5265; font-weight:400; font-size:1.3em }
++.v-eye .shortcuts a:is(:hover,:focus-visible) { color:#fff1e7; background:#a80e2b }
++.shortcuts a:is(:hover,:focus-visible) .jump { color:white }
++.shortcuts a:is(:hover,:focus-visible) svg { transform:translateY(-3px) rotate(-6deg) }
++.iris {
++  position:fixed; transform:translate(-50%,-50%); border-radius:50%; aspect-ratio:1;
++  background:var(--ink); outline:3px solid var(--bar); animation:appear .25s ease-out;
++}
++.iris svg { width:64%; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) }
+ @keyframes appear { from { opacity:0; scale:.94 } }
+ .win { box-shadow:var(--out), 6px 7px #09050680 }
+ .win__bar { height:28px; font-size:13px }
+@@ -152,16 +177,15 @@ dialog img { height:75svh; object-fit:contain }
+ #contacts p { display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid var(--rule) }
+ #contacts .btn,article .btn { margin-top:15px; color:white; background:var(--bar); padding:10px 18px }
+ #contacts .btn:hover,article .btn:hover { background:var(--ink) }
+-.garden { position:absolute; bottom:0; left:-5%; width:37%; height:85%; transform-origin:bottom; transform:scale(var(--growth)); opacity:var(--growth) }
++.garden { position:absolute; bottom:0; left:0; width:34%; height:85%; transform-origin:bottom; transform:scale(var(--growth)); opacity:var(--growth) }
+ .cm-overlay { overflow:auto }
+ .btn98,.field98 { font:inherit; padding:7px 10px; background:var(--surf); box-shadow:var(--out) }
+ .field98 { width:100%; background:white; border:none; box-shadow:var(--in) }
+ .cm-icon { animation:fly 1s ease-out }
+ @keyframes fly { 50% { transform:translate(40px,-60px) rotate(-25deg) } }
+-.mirror { left:auto; right:-7%; scale:-1 1; height:65% }
+-.bloom:nth-of-type(2) em { left:112%; bottom:66% }
+-.bloom:nth-of-type(2) em:after { left:0; transform-origin:top; rotate:45deg }
++.mirror { left:auto; right:0; scale:-1 1; height:75% }
+ .strip .offline { white-space:normal }
++
+ @media(max-width:960px) {
+   .explorer .win__body { grid-template-columns:minmax(0,1fr) minmax(220px,1fr) }
+   .folders { grid-column:1/-1; display:flex }
+@@ -178,23 +202,27 @@ dialog img { height:75svh; object-fit:contain }
+   .win__body { padding:12px }
+   .taskbar a,.taskbar button,.taskbar time { padding:5px 7px }
+   #profile,#projects,#contacts { padding-block:55px }
+-  .garden { width:62%; height:37%; left:-10% }
+-  .mirror { left:auto; right:-10%; height:28% }
++  .garden { width:52%; height:37%; left:0 }
++  .mirror { left:auto; right:0; height:30% }
+ }
+ @media(min-aspect-ratio:1/1) and (max-height:660px) {
+   .v-eye .hero { padding-top:16px }
+   h1 { font-size:clamp(38px,8vh,54px) }
+   .hero p { margin-top:8px; font-size:14px }
+-  .branch { height:calc(100% - 196px) }
++}
++@media(max-height:720px), (max-width:850px) {
++  .shortcuts { margin-block:24px 0; width:34vw }
++  .shortcuts a { min-height:54px; padding:0 6px; font-size:clamp(13px,2vw,17px); gap:10px }
+ }
+ @media(max-aspect-ratio:1/1) {
+-  .branch { width:100%; height:39%; left:0 }
++  .shortcuts { width:min(100%,410px); margin-block:0; align-self:center }
++  .shortcuts a { min-height:clamp(50px,7.7svh,72px); font-size:18px; gap:18px; padding:0 12px }
++  .shortcuts::before { inset:-14% -5% }
++  .v-eye .hero { padding-bottom:24px }
+   .v-eye .hero { padding-top:22px; min-height:max(620px,calc(100svh - var(--bar-h))) }
+   h1 { font-size:clamp(43px,12vw,76px) }
+   .hero p { font-size:14px; margin-top:12px }
+   .hero li { font-size:11px }
+-  .bloom em { font-size:11px; line-height:18px }
+-  .scroll { font-size:11px; bottom:12px; right:10px }
+ }
+ @media(max-width:650px) {
+   .explorer .win__body { grid-template-columns:minmax(0,1fr); padding:7px; gap:9px }
