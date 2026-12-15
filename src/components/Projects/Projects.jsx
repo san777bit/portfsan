@@ -1,153 +1,197 @@
-import { useState, useEffect, memo, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLang } from '../../context/LangContext'
+import { categories, projects } from '../../data/projects'
+import { itchProfile } from '../../data/config'
+import { Win, Sel } from '../ui/Win'
 import './Projects.css'
 
+const src = (img) => (img.startsWith('http') ? img : `/projects/${img}`)
+const initials = (title) => title.replace(/[^A-Za-zА-Яа-я0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
-const ProjectCard = memo(function ProjectCard({ project, index }) {
-  const initials = project.title
-    .split(' ')
-    .map(w => w[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
+/* ---------- itch.io dial-up bridge ---------- */
+function Bridge({ count }) {
+  const { t } = useLang()
+  const ref = useRef(null)
+  const [state, setState] = useState('idle') // idle | dial | ok
 
-  const url = `http://portfolio.win/${project.title.toLowerCase().replace(/\s+/g, '-')}/`
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      io.disconnect()
+      setState('dial')
+      setTimeout(() => setState('ok'), 1800)
+    }, { threshold: 0.6 })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [])
 
   return (
-    <article
-      className={`project-card ${project.featured ? 'project-card--featured' : ''}`}
-      style={{ animationDelay: `${index * 0.08}s` }}
-    >
-      {/* ── Win98 Paint window chrome ── */}
-      <div className="project-card__chrome">
-        {/* Title bar */}
-        <div className="project-card__titlebar">
-          <div className="project-card__win-btns">
-            <span className="win-btn win-btn--r" />
-            <span className="win-btn win-btn--y" />
-            <span className="win-btn win-btn--g" />
-          </div>
-          <span className="project-card__win-title">
-            {project.title} — Microsoft Paint
-          </span>
-          {project.featured && (
-            <span className="project-card__featured-badge">Featured</span>
+    <div ref={ref} className={`bridge bridge--${state}`}>
+      <div className="bridge__pcs" aria-hidden="true">
+        <span className="bridge__pc">▣</span>
+        <span className="bridge__wire"><i /><i /><i /><i /><i /></span>
+        <span className="bridge__pc bridge__pc--far">itch</span>
+      </div>
+      <div className="bridge__info">
+        <div className="bridge__status" role="status">
+          {state === 'ok' ? `${t('bridgeOk')}: ${count}` : `${t('bridgeDial')}...`}
+        </div>
+        <div className="bridge__bar" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
+        </div>
+      </div>
+      <a className="btn98 bridge__btn" href={itchProfile} target="_blank" rel="noreferrer">
+        {t('bridgeBtn')} ↗
+      </a>
+    </div>
+  )
+}
+
+/* ---------- cover (collapsed) ---------- */
+function Cover({ p }) {
+  if (!p.images.length) {
+    return (
+      <div className="pc__cover pc__cover--gen" aria-hidden="true">
+        <span>{initials(p.title)}</span>
+      </div>
+    )
+  }
+  return (
+    <div className="pc__cover">
+      <img src={src(p.images[0])} alt="" loading="lazy" decoding="async" />
+    </div>
+  )
+}
+
+/* ---------- expanded window ---------- */
+function Expanded({ p, onClose }) {
+  const { t, lang } = useLang()
+  const [i, setI] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <div className="pc-open" ref={ref}>
+      <Win title={`${p.title}.exe`} onClose={onClose} className="pc-open__win" bodyClass="pc-open__body">
+        <div className="pc-open__media">
+          {playing && p.playUrl ? (
+            <iframe src={p.playUrl} title={p.title} allow="autoplay; fullscreen; gamepad" />
+          ) : p.images.length ? (
+            <img key={i} src={src(p.images[i])} alt={`${p.title} ${i + 1}`} decoding="async" />
+          ) : (
+            <div className="pc__cover--gen pc-open__gen" aria-hidden="true"><span>{initials(p.title)}</span></div>
+          )}
+          {p.images.length > 1 && (
+            <div className="pc-open__thumbs">
+              {p.images.map((img, k) => (
+                <button key={img} type="button" className={k === i ? 'is-on' : ''} onClick={() => setI(k)} aria-label={`${p.title} ${k + 1}`}>
+                  <img src={src(img)} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
-        {/* Menu bar — Win98 Paint style */}
-        <div className="project-card__menubar">
-          <span>File</span>
-          <span>Edit</span>
-          <span>View</span>
-          <span>Image</span>
+        <div className="pc-open__info">
+          {p.tagline && <p className="pc-open__tagline">{p.tagline[lang]}</p>}
+          <p className="pc-open__desc">{p[lang]}</p>
+
+          <dl className="pc-open__meta">
+            {p.genre && <><dt>{t('metaGenre')}</dt><dd>{p.genre}{p.web ? ` · ${t('metaWeb')}` : ''}</dd></>}
+            <dt>{t('metaYear')}</dt><dd>{p.year}</dd>
+            <dt>{t('metaStack')}</dt><dd>{p.tags.join(', ')}</dd>
+          </dl>
+
+          <div className="pc-open__actions">
+            {p.itch && (
+              <a className="btn98 btn98--accent" href={p.itch} target="_blank" rel="noreferrer">
+                {p.web ? t('playBrowser') : t('playItch')} ↗
+              </a>
+            )}
+            {p.playUrl && !playing && (
+              <button type="button" className="btn98" onClick={() => setPlaying(true)}>{t('play')}</button>
+            )}
+            <button type="button" className="btn98" onClick={onClose}>{t('collapse')}</button>
+          </div>
         </div>
-      </div>
-
-      {/* ── Canvas — dark area inside Paint window ── */}
-      <div className="project-card__page">
-        <div className="project-card__favicon">{initials}</div>
-
-        <h3 className="project-card__title">{project.title}</h3>
-        <p className="project-card__desc">{project.description}</p>
-
-        <div className="project-card__tags">
-          {project.tags.map((tag) => (
-            <span key={tag} className="project-card__tag">{tag}</span>
-          ))}
-        </div>
-
-        <div className="project-card__links">
-          <a
-            href={project.githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="project-card__link project-card__link--ghost"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
-              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
-            </svg>
-            GitHub
-          </a>
-          <a
-            href={project.liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="project-card__link project-card__link--primary"
-          >
-            Visit Site
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>
-            </svg>
-          </a>
-        </div>
-      </div>
-
-      {/* Status bar */}
-      <div className="project-card__statusbar">
-        <span className="project-card__status-done">Done</span>
-        <span className="project-card__status-sep">|</span>
-        <span>{url}</span>
-        <span className="project-card__status-sep">|</span>
-        <span>Local intranet</span>
-      </div>
-    </article>
+      </Win>
+    </div>
   )
-})
+}
 
 export default function Projects() {
-  const [filter, setFilter] = useState('all')
-  const [projects, setProjects] = useState([])
+  const { t } = useLang()
+  const [cat, setCat] = useState('web')
+  const [openId, setOpenId] = useState(null)
+  const list = projects.filter((p) => p.cat === cat)
+  const current = categories.find((c) => c.id === cat)
+  const itchCount = projects.filter((p) => p.itch).length
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/projects', { signal: controller.signal })
-      .then(r => r.json())
-      .then(data => setProjects(data.projects || []))
-      .catch(err => { if (err.name !== 'AbortError') console.error(err) })
-    return () => controller.abort()
-  }, [])
-
-  const handleFilter = useCallback((f) => setFilter(f), [])
-
-  const filters = ['all', 'featured']
-  const filtered = filter === 'featured'
-    ? projects.filter(p => p.featured)
-    : projects
+  const pick = (id) => { setCat(id); setOpenId(null) }
 
   return (
-    <section id="projects" className="projects">
-      <div className="projects__orb" />
+    <section className="projects" id="projects">
+      <h2 className="sec-title">{t('projects')}</h2>
 
-      <div className="container">
-        <div className="section-header">
-          <span className="section-label">My work</span>
-          <h2 className="section-title">Projects</h2>
-          <p className="section-subtitle">
-            Selected projects showcasing my skills and experience
-          </p>
-        </div>
-
-        <div className="projects__filters">
-          {filters.map((f) => (
-            <button
-              key={f}
-              className={`projects__filter ${filter === f ? 'active' : ''}`}
-              onClick={() => handleFilter(f)}
-            >
-              {f === 'all' ? 'All Projects' : 'Featured'}
-              <span className="projects__filter-count">
-                {f === 'all' ? projects.length : projects.filter(p => p.featured).length}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="projects__grid">
-          {filtered.map((project, i) => (
-            <ProjectCard key={project.id} project={project} index={i} />
-          ))}
-        </div>
+      <div className="tabs" role="tablist" aria-label="Categories">
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            id={`tab-${c.id}`}
+            aria-selected={cat === c.id}
+            aria-controls="projects-panel"
+            className={`tabs__tab ${cat === c.id ? 'is-on' : ''}`}
+            onClick={() => pick(c.id)}
+          >
+            <span className="tabs__label">{c.label}</span>
+            <span className="tabs__n">{projects.filter((p) => p.cat === c.id).length}</span>
+          </button>
+        ))}
       </div>
+
+      <Win title={`C:\\PORTFOLIO\\${current.file}`} className="explorer" menu={['File', 'Edit', 'View', 'Help']}>
+        <div id="projects-panel" role="tabpanel" aria-labelledby={`tab-${cat}`} className="explorer__grid">
+          {cat === 'game' && <Bridge count={itchCount} />}
+
+          {list.map((p) =>
+            openId === p.id ? (
+              <Expanded key={p.id} p={p} onClose={() => setOpenId(null)} />
+            ) : (
+              <Sel key={p.id} hover tag={p.tags[0]} as="article" className="pc">
+                <button type="button" className="pc__hit" onClick={() => setOpenId(p.id)} aria-expanded="false">
+                  <Cover p={p} />
+                  <span className="pc__badges">
+                    {p.web && <span className="pc__badge pc__badge--play">PLAY</span>}
+                    {p.itch && <span className="pc__badge">itch.io</span>}
+                    {p.images.length > 1 && <span className="pc__badge">{p.images.length} img</span>}
+                  </span>
+                  <span className="pc__foot">
+                    <span className="pc__title">{p.title}</span>
+                    <span className="pc__sub">
+                      <span>{p.genre || p.tags.slice(0, 2).join(' · ')}</span>
+                      <span className="pc__open">{t('open')}</span>
+                    </span>
+                  </span>
+                </button>
+              </Sel>
+            )
+          )}
+        </div>
+        <div className="explorer__status">
+          <span>{list.length} {t('files')}</span>
+          <span>{current.label}</span>
+        </div>
+      </Win>
     </section>
   )
 }

@@ -1,130 +1,82 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useModal } from '../../context/ModalContext'
-import { useContactForm } from '../../hooks/useContactForm'
+import { useLang } from '../../context/LangContext'
+import { socialLinks } from '../../data/config'
+import { Win } from '../ui/Win'
 import './ContactModal.css'
 
+const telegram = socialLinks.find((s) => s.name === 'Telegram')
+
+// No backend: the form opens a Telegram chat with the message already typed in.
 export default function ContactModal() {
   const { isOpen, closeModal } = useModal()
-  const { fields, handleChange, handleSubmit, status, error, reset } = useContactForm()
-  const overlayRef = useRef(null)
-  const firstInputRef = useRef(null)
+  const { t } = useLang()
+  const [name, setName] = useState('')
+  const [task, setTask] = useState('')
+  const [sent, setSent] = useState(false)
+  const nameRef = useRef(null)
+
+  const text = [name.trim(), task.trim()].filter(Boolean).join('\n\n')
+  const href = `${telegram.url}?text=${encodeURIComponent(text)}`
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-      setTimeout(() => firstInputRef.current?.focus(), 50)
-    } else {
-      document.body.style.overflow = ''
-    }
-    return () => { document.body.style.overflow = '' }
-  }, [isOpen])
-
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') handleClose() }
+    if (!isOpen) return
+    setSent(false)
+    document.body.style.overflow = 'hidden'
+    nameRef.current?.focus()
+    const onKey = (e) => { if (e.key === 'Escape') closeModal() }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  const handleClose = () => {
-    if (status === 'submitting') return
-    closeModal()
-    setTimeout(reset, 300)
-  }
-
-  const handleOverlayClick = (e) => {
-    if (e.target === overlayRef.current) handleClose()
-  }
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKey)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
 
   if (!isOpen) return null
 
+  const submit = (e) => {
+    e.preventDefault()
+    window.open(href, '_blank', 'noopener')
+    setSent(true)
+  }
+
   return (
-    <div className="cm-overlay" ref={overlayRef} onClick={handleOverlayClick}>
-      <div className="cm-card" role="dialog" aria-modal="true" aria-label="Форма обращения">
-        <button className="cm-close" onClick={handleClose} aria-label="Закрыть">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
-
-        {status === 'success' ? (
-          <div className="cm-success">
-            <div className="cm-success-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="36" height="36">
-                <path d="M20 6 9 17l-5-5"/>
-              </svg>
+    <div className="cm-overlay" onClick={(e) => e.target === e.currentTarget && closeModal()}>
+      <div role="dialog" aria-modal="true" aria-label={t('modalTitle')} className="cm-wrap">
+        <Win title={`${t('modalLabel')} - Mail`} onClose={closeModal} className="cm-win">
+          {sent ? (
+            <div className="cm-success">
+              <div className="cm-icon" aria-hidden="true">✉</div>
+              <div role="status">
+                <h3>{t('sent')}</h3>
+                <p>{t('sentText')} <a href={href} target="_blank" rel="noreferrer">{telegram.handle}</a></p>
+              </div>
+              <button type="button" className="btn98" onClick={closeModal}>OK</button>
             </div>
-            <h3>Заявка отправлена!</h3>
-            <p>Свяжусь с вами в ближайшее время.</p>
-            <button className="cm-btn" onClick={handleClose}>Закрыть</button>
-          </div>
-        ) : (
-          <>
-            <div className="cm-header">
-              <span className="cm-label">Новый проект</span>
-              <h2 className="cm-title">Расскажите о задаче</h2>
-            </div>
+          ) : (
+            <form className="cm-form" onSubmit={submit}>
+              <h2 className="cm-title">{t('modalTitle')}</h2>
 
-            <form className="cm-form" onSubmit={handleSubmit}>
-              <div className="cm-field">
-                <label htmlFor="cm-name">Имя</label>
-                <input
-                  ref={firstInputRef}
-                  id="cm-name"
-                  name="name"
-                  type="text"
-                  placeholder="Ваше имя"
-                  value={fields.name}
-                  onChange={handleChange}
-                  disabled={status === 'submitting'}
-                  maxLength={100}
-                />
+              <label className="cm-row" htmlFor="cm-name">
+                <span>{t('name')}:</span>
+                <input ref={nameRef} id="cm-name" type="text" className="field98"
+                  placeholder={t('namePh')} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+              </label>
+
+              <label className="cm-row cm-row--col" htmlFor="cm-task">
+                <span>{t('task')}:</span>
+                <textarea id="cm-task" className="field98" rows={5} required
+                  placeholder={t('taskPh')} value={task} onChange={(e) => setTask(e.target.value)} maxLength={1500} />
+              </label>
+
+              <div className="cm-actions">
+                <button type="submit" className="btn98">{t('send')}</button>
+                <button type="button" className="btn98" onClick={closeModal}>{t('close')}</button>
               </div>
-
-              <div className="cm-field">
-                <label htmlFor="cm-contact">Контакт</label>
-                <input
-                  id="cm-contact"
-                  name="contact"
-                  type="text"
-                  placeholder="Email или Telegram"
-                  value={fields.contact}
-                  onChange={handleChange}
-                  disabled={status === 'submitting'}
-                  maxLength={200}
-                />
-              </div>
-
-              <div className="cm-field">
-                <label htmlFor="cm-task">Задача</label>
-                <textarea
-                  id="cm-task"
-                  name="task"
-                  placeholder="Опишите проект или задачу..."
-                  value={fields.task}
-                  onChange={handleChange}
-                  disabled={status === 'submitting'}
-                  maxLength={2000}
-                  rows={4}
-                />
-              </div>
-
-              {error && <p className="cm-error">{error}</p>}
-
-              <button
-                type="submit"
-                className="cm-btn"
-                disabled={status === 'submitting'}
-              >
-                {status === 'submitting' ? (
-                  <>
-                    <span className="cm-spinner" />
-                    Отправляю...
-                  </>
-                ) : 'Отправить'}
-              </button>
             </form>
-          </>
-        )}
+          )}
+        </Win>
       </div>
     </div>
   )

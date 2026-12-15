@@ -4,40 +4,24 @@
 
 export const personalInfo = {
   nickname: 'san777bit',
-  fullName: 'Санжар',
-  specialty: 'Full-Stack Developer',
-  tagline: 'Создаю современные веб-приложения с чистым кодом и красивым UI',
-  location: 'kazakhstan',
-  email: 'san777bit@example.com',
+  fullName: { ru: 'Бидаулет Санжар', en: 'Sanzhar Bidaulet' },
+  studio: 'SAN777BIT STUDIO',
+  location: { ru: 'Алматы, Казахстан', en: 'Almaty, Kazakhstan' },
   availableForWork: true,
 }
 
+// TODO: проверь ссылки, это значения из старого конфига
 export const socialLinks = [
-  {
-    name: 'GitHub',
-    url: 'https://github.com/san777bit',
-    icon: 'github',
-  },
-  {
-    name: 'Telegram',
-    url: 'https://t.me/san777bit',
-    icon: 'telegram',
-  },
-  {
-    name: 'LinkedIn',
-    url: 'https://linkedin.com/in/san777bit',
-    icon: 'linkedin',
-  },
-  {
-    name: 'Twitter',
-    url: 'https://twitter.com/san777bit',
-    icon: 'twitter',
-  },
+  { name: 'GitHub', url: 'https://github.com/san777bit', handle: 'san777bit' },
+  { name: 'itch.io', url: 'https://san777bit.itch.io/', handle: 'san777bit' },
+  { name: 'Telegram', url: 'https://t.me/san777bit', handle: '@san777bit' },
 ]
 
-export const navLinks = [
-  { label: 'Главная', href: '#hero' },
-  { label: 'Навыки', href: '#skills' },
-  { label: 'Проекты', href: '#projects' },
-  { label: 'Контакты', href: '#footer' },
+export const itchProfile = 'https://san777bit.itch.io/'
+
+export const stack = [
+  { group: 'WEB', items: ['React', 'TypeScript', 'Vite', 'Astro', 'Node / Express', 'Cloudflare Workers'] },
+  { group: '3D', items: ['Blender', 'three.js', 'GLSL / shaders', 'Cycles / EEVEE'] },
+  { group: 'GAMEDEV', items: ['Godot 4 (GDScript)', 'Unreal Engine 5', 'GDevelop', 'game jams'] },
+  { group: 'DATA / ML', items: ['Python', 'Triton', 'pandas', 'статистика / stats'] },
 ]
