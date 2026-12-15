@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // The author's drawing printed with symbols: the whirl is red, the figure stays dark, the eye is bone.
-const SRC = '/avatar.jpg'
+const SRC = import.meta.env.BASE_URL + 'avatar.jpg'
 const CROP = { x: 52, y: 78, size: 350 } // part of the 460px drawing that is shown
 const RAMP = ' .:-=+*#%@'
 const FPS = 15

@@ -84,7 +84,7 @@ export default function Explorer({ cat, setCat }) {
         <div className="viewer">
           {src === 'video' ? <iframe className={p.wide ? 'wide' : ''} src={embed(p.video)} title={p.title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen/>
             : src === 'cover' ? <Cover id={p.id} live/>
-            : <img key={src} src={src.startsWith('https:') ? src : '/projects/' + src} alt={p.title}/>}
+            : <img key={src} src={src.startsWith('https:') ? src : import.meta.env.BASE_URL + 'projects/' + src} alt={p.title}/>}
           {count > 1 && <div className="frames">
             <button onClick={() => step(-1)} aria-label={lang === 'ru' ? 'Назад' : 'Previous'}>◀</button>
             {frame + 1} / {count}
