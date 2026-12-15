@@ -102,7 +102,7 @@ function drawStem(c, p, w0, w1, col) {
   c.strokeStyle = rgb(col.stem); c.lineWidth = (w0 + w1) * 0.24; c.beginPath(); M.forEach((v, i) => c[i ? 'lineTo' : 'moveTo'](...v)); c.stroke()
 }
 
-export function createFlower(canvas, buttons) {
+export function createFlower(canvas, buttons, garden = false) {
   const cpu = { willReadFrequently: true } // the mask is read back every draw, a GPU canvas would stall
   const ctx = canvas.getContext('2d', cpu)
   const mask = document.createElement('canvas'), mctx = mask.getContext('2d', cpu)
@@ -118,7 +118,7 @@ export function createFlower(canvas, buttons) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     mask.width = Math.ceil(w / CW) * 3; mask.height = Math.ceil(h / CH) * 3
     k = Math.min(w / W, h / H); ox = (w - W * k) / 2; oy = h - H * k
-    FLOWERS.forEach((f, i) => Object.assign(buttons[i].style, {
+    FLOWERS.forEach((f, i) => Object.assign(buttons[i]?.style ?? {}, {
       left: `${canvas.offsetLeft + ox + f.head[0] * k}px`, top: `${canvas.offsetTop + oy + f.head[1] * k}px`, width: `${R * 2 * k}px`, height: `${R * 2 * k}px`,
     }))
     still.width = halo.width = canvas.width; still.height = halo.height = canvas.height
@@ -132,7 +132,7 @@ export function createFlower(canvas, buttons) {
       const s = sway * (0.6 + 0.4 * Math.sin(i * 2.1)), ex = hx - side * 12 * (1 - b) + s, ey = hy + 18 * (1 - b)
       const ax = mix(hx - side * 8, hx - f.face[0] * 34, b) + s * 0.6, ay = mix(hy - 34, hy - f.face[1] * 34, b)
       const axis = [mix(side * 0.22, f.face[0], b), mix(1, f.face[1], b), mix(0.18, 0.8, b)]
-      return { neck: [bx, by, mx, my, ax, ay, ex, ey], lily: lily(ex, ey, axis, mix(62, R, b), b, i + 1, time) }
+      return { neck: [bx, by, mx, my, ax, ay, ex, ey], lily: lily(ex, ey, axis, mix(68, R + 6, b), b, i + 1, time) }
     })
   }
   const buds = BUDS.map(([x, y, a, s], i) => lily(x, y, [Math.cos(a), Math.sin(a), 0.25], s * 1.5, 0.04, i + 7, 0))
@@ -145,7 +145,10 @@ export function createFlower(canvas, buttons) {
   function drawMoving(c, col, parts) {
     c.lineCap = c.lineJoin = 'round'
     for (const p of parts) drawStem(c, p.neck, 7.5, 4, col)
-    for (const p of parts) drawLily(c, p.lily, col)
+    for (const p of parts) {
+      const red = smooth((p.lily.b - .88) / .12)
+      drawLily(c, p.lily, { ...col, fg: mix3(col.fg, [255, 64, 87], red) })
+    }
   }
 
   // pointer in viewport pixels or null; fall 0..1 crumbles the branch with the scroll
@@ -156,12 +159,13 @@ export function createFlower(canvas, buttons) {
       let to = 0
       if (pointer) to = 1 - smooth((Math.hypot(pointer.x - box.left - ox - f.head[0] * k, pointer.y - box.top - oy - f.head[1] * k) - 45 * k) / (170 * k))
       else if (touch) to = reduced ? 1 : smooth(1.6 - Math.abs(((time * 0.35 + 4 - i) % 4) - 1.6)) // one after another on phones
-      if (buttons[i].matches(':focus-visible')) to = 1
+      to = Math.max(to, i === 1 ? 0.78 : 0.39)
+      if (garden || buttons[i]?.matches(':focus-visible, :hover')) to = 1
       bloom[i] = reduced ? to : bloom[i] + (to - bloom[i]) * (1 - Math.exp(-dt * (to > bloom[i] ? 4 : 1.6))) // withers slower than it opens
       if (Math.abs(to - bloom[i]) > 0.02) moving = true
-      buttons[i].classList.toggle('on', bloom[i] > 0.5)
+      buttons[i]?.classList.toggle('on', bloom[i] > 0.5)
     })
-    if (time - last < (moving ? 0.03 : 0.12) && last >= 0 && time >= last) return
+    if (!reduced && time - last < (moving ? 0.03 : 0.12) && last >= 0 && time >= last) return
     last = time
     const bg = hex(colors.bg), fg = hex(colors.fg), dim = hex(colors.dim), acc = hex(colors.acc)
     const col = { fg, acc, stem: mix3(dim, fg, 0.55), stemDark: mix3(dim, bg, 0.35), wither: mix3(dim, fg, 0.3), witherDark: mix3(dim, bg, 0.7), throat: mix3(acc, bg, 0.72) }
@@ -197,7 +201,7 @@ export function createFlower(canvas, buttons) {
       parts.forEach((p, i) => { const d = Math.hypot((X - ox) / k - p.lily.x, (Y - oy) / k - p.lily.y); if (d < 92) whole = Math.max(whole, bloom[i] * smooth((108 - d) / 30)) })
       const patch = smooth((noise(x * 0.22, y * 0.2 + 5) - 0.18) * 1.7), glitch = patch * (1 - 0.86 * whole) + (cov < 0.5 ? 0.12 : 0)
       const q = hash(x, y, 1 + (reduced ? 0 : Math.floor(time * 0.25 + h0 * 9)))
-      if (q > glitch) continue
+      if (q > glitch * 0.32) continue
       const own = mix3([r / a, g / a, b / a], fg, 0.3)
       if (h0 > 0.93) { ctx.fillStyle = rgb(mix3(dim, bg, 0.45)); ctx.fillRect(X, Y, CW, CH); continue }
       const dark = cov > 0.8 && h0 > 0.55 // dark letter on a solid block, otherwise a letter knocked out of the shape

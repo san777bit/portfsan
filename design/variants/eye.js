@@ -7,7 +7,7 @@ export const eyeScene = (HEAD) => HEAD + `
 uniform vec2 uGaze[2]; uniform float uOpen; uniform vec4 uText[2];
 // keep in sync with EYES in main.js
 const vec3 E0=vec3(.75,.35,.6), E1=vec3(-2.45,-1.15,-1.2);
-const float S0=1.2, S1=1.35;
+const float S0=1.31, S1=1.35;
 
 float poly(vec2 p, vec2 v[7]){
   float d=dot(p-v[0],p-v[0]), s=1.;
@@ -48,7 +48,7 @@ void main(){
   float t1=(E1.z-uRo.z)/z, t0=(E0.z-uRo.z)/z;
   vec2 e1=eye((uRo.xy+rd.xy*t1-E1.xy)/S1,V1,vec2(.1,.04)+uGaze[1]*vec2(.27,.16),.33);
   vec2 e0=eye((uRo.xy+rd.xy*t0-E0.xy)/S0,V0,vec2(.06,.04)+uGaze[0]*vec2(.72,.4),.62);
-  if(e1.y>0.) c=e1;
+  if(uAspect>1. && e1.y>0.) c=e1;
   if(e0.y>0.) c=e0; // the near eye covers the far one
   if(c.y>0.){ o=vec4(c.x,c.y/8.,.5,1.); return; }
 
